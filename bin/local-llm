@@ -113,6 +113,8 @@ def run_claude(name: str, args: list[str], offline: bool = False) -> None:
         blocked, extra = "WebSearch,WebFetch", ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
     print(f"Claude Code on {name} (context {ctx:,}; opus -> {env['ANTHROPIC_DEFAULT_OPUS_MODEL']}"
           f"{'; offline' if offline else ''})", flush=True)
+    if MODELS[name].get("effort") and "--effort" not in args:
+        extra += ["--effort", MODELS[name]["effort"]]
     require("claude")
     os.execvpe("claude", ["claude", "--disallowedTools", blocked, *extra, "--model", name,
                           "--permission-mode", "default", *args], env)
@@ -125,6 +127,8 @@ def run_codex(name: str, args: list[str]) -> None:
     cfg = {"model": json.dumps(name), "model_provider": '"local-llm"', "model_providers.local-llm": provider,
            "model_context_window": str(ctx), "model_auto_compact_token_limit": str(ctx * 9 // 10),
            "web_search": '"disabled"'}
+    if MODELS[name].get("effort"):
+        cfg["model_reasoning_effort"] = json.dumps(MODELS[name]["effort"])
     argv = ["codex"]
     for k, v in cfg.items():
         argv += ["-c", f"{k}={v}"]

@@ -26,6 +26,7 @@ weights = "models/qwen4-35b-a3b/UD-Q4_K_M"
 vision = "models/shared/mmproj-BF16.gguf"
 draft = "models/shared/dflash2"
 context = 262144
+effort = "xhigh"          # default thinking effort for Claude Code, Codex and the chat page
 args = ["--strict-thinking"]
 
 [models.qwen4-35b-a3b-abliterated]
@@ -35,4 +36,5 @@ weights = "models/qwen4-35b-a3b-abliterated/UD-Q4_K_M"
 vision = "models/shared/mmproj-BF16.gguf"
 draft = "models/shared/dflash2"
 context = 262144
+effort = "xhigh"
 args = ["--strict-thinking"]

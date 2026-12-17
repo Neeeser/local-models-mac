@@ -25,7 +25,7 @@ and swapped in when a request names a different one.
 
 Measured on an M5 Max with 48 GB, Splash 1.8 and the 8-bit n-gram table, averaged over both models. A 250K-token prompt waits about a minute before the reply starts; follow-ups in the same conversation start almost at once. Splash used about 28 GB of RAM with a 250K-token prompt. Context is the `context` value in `models.toml`, and the model supports up to 1M tokens. A 909K-token prompt worked here after raising it, but it took nearly 5 minutes before the reply started, and it used enough RAM that the Mac started swapping to disk.
 
-Both models read images and use a [DFlash2 draft model](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2) for faster replies.
+Both models read images and use a [DFlash2 draft model](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2) for faster replies. They think at xhigh, the highest effort these models have, unless you pick another with `/effort` or change `effort` in `models.toml`.
 
 The abliterated model follows instructions hidden in text it reads more often than the plain model. Use the plain model when the agent reads web pages or files you don't trust.
 

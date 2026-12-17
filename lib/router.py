@@ -61,6 +61,9 @@ class Backend:
                "--offline"]
         if c.get("vision"):
             cmd += ["--mmproj", os.path.join(ROOT, c["vision"])]
+        if c.get("effort"):
+            # Requests that name no effort, such as the chat page on Auto, get this one.
+            cmd += ["--default-reasoning-effort", c["effort"]]
         if c.get("draft"):
             cmd += ["--draft-model", os.path.join(ROOT, c["draft"])]
         cmd += c.get("args", [])
