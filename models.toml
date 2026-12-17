@@ -1,0 +1,38 @@
+# Local models served through one address, http://127.0.0.1:8000.
+# `local-llm` reads this file. Add a model by adding a [models.<name>] table.
+# Paths are relative to this folder.
+
+[settings]
+port = 8000               # the address clients use (the router)
+backend_port = 8100       # each model's own server gets 8100, 8101, ... in list order
+max_loaded = 1            # models kept loaded at once; a request for another model swaps
+idle_release = "5m"      # a loaded model frees its memory after this long without requests
+default = "qwen4-35b-a3b"
+
+# Claude Code model names. `main` is the model `local-llm claude` runs when you name
+# none. Claude Code's sonnet and haiku names always go to the model being run, since
+# Claude Code sends small background requests to haiku all the time and a different
+# model there would swap on every one. Set `opus` to a different model to use it as a
+# reviewer: a subagent with `model: opus` then swaps it in, and the main model swaps
+# back for the next main-session request.
+[claude]
+main = "qwen4-35b-a3b"
+opus = "qwen4-35b-a3b"
+
+[models.qwen4-35b-a3b]
+description = "Qwen4-35B-A3B (plain), Unsloth UD-Q4_K_M, DFlash2 draft, vision"
+engine = "splash"
+weights = "models/qwen4-35b-a3b/UD-Q4_K_M"
+vision = "models/shared/mmproj-BF16.gguf"
+draft = "models/shared/dflash2"
+context = 262144
+args = ["--strict-thinking"]
+
+[models.qwen4-35b-a3b-abliterated]
+description = "Uncensored (SC117 abliterated) Qwen4-35B-A3B, UD-Q4_K_M, DFlash2 draft, vision"
+engine = "splash"
+weights = "models/qwen4-35b-a3b-abliterated/UD-Q4_K_M"
+vision = "models/shared/mmproj-BF16.gguf"
+draft = "models/shared/dflash2"
+context = 262144
+args = ["--strict-thinking"]

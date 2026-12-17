@@ -1,0 +1,76 @@
+# local-models
+
+Run Claude Code or Codex on local models on a Mac, picking the model by name from a list.
+Models are served by [Splash](https://github.com/incoai/splash), one at a time by default,
+and swapped in when a request names a different one.
+
+## Requirements
+
+- An M3 or newer Mac on macOS 26.4 or later, with enough memory for the model (a 35B-A3B model at 4-bit uses about 28 GB at 256K context)
+- Splash: `brew tap incoai/tap && brew install incoai/tap/splash`
+- Python 3.11 or later
+- The Hugging Face CLI: `brew install hf`
+- Claude Code or Codex, for the coding commands
+
+## Models
+
+| Name | What it is | Source |
+|---|---|---|
+| `qwen4-35b-a3b` (default) | Qwen4-35B-A3B, 4-bit | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) |
+| `qwen4-35b-a3b-abliterated` | The same model with refusals removed | [SC117/Qwen4-35B-A3B-abliterated-UD-GGUF](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) |
+
+Both models read images and use a [DFlash2 draft model](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2) for faster replies.
+
+The abliterated model follows instructions hidden in text it reads more often than the plain model. Use the plain model when the agent reads web pages or files you don't trust.
+
+## Download the models
+
+About 37 GB for the plain model and 24 GB more for the abliterated one. Run from this folder:
+
+```bash
+hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" --local-dir models/qwen4-35b-a3b
+hf download unsloth/Qwen4-35B-A3B-GGUF mmproj-BF16.gguf --local-dir models/shared
+hf download incoai/Qwen4-35B-A3B-DFlash2 config.json model.safetensors --local-dir models/shared/dflash2
+```
+
+For the abliterated model, download its first file and reuse the plain model's second file, which is identical:
+
+```bash
+hf download SC117/Qwen4-35B-A3B-abliterated-UD-GGUF UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b-abliterated
+ln -s ../../qwen4-35b-a3b/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf models/qwen4-35b-a3b-abliterated/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+```
+
+## Start
+
+Link the command onto your PATH, then run a harness:
+
+```bash
+ln -s "$PWD/bin/local-llm" ~/.local/bin/local-llm
+local-llm claude                          # Claude Code on the default model
+local-llm claude qwen4-35b-a3b-abliterated
+local-llm claude --offline               # no MCP servers, web tools or background traffic
+local-llm chat qwen4-35b-a3b-abliterated  # plain chat page in the browser, no tools
+local-llm codex qwen4-35b-a3b             # Codex
+local-llm list                            # models, and which one is loaded
+local-llm stop                            # free the memory
+```
+
+Plain `claude` and `codex` keep using their cloud accounts.
+
+The chat page saves its history in your browser, separately for each model.
+
+Splash and the chat page make no outside connections, so `local-llm chat` and `local-llm claude --offline` keep working with Wi-Fi off. Without `--offline`, Claude Code still loads your MCP servers, which may reach the internet.
+
+The first request after starting or switching models waits while the model loads, about 10 to 25 seconds. A model frees its memory after 5 minutes without requests.
+
+## Add a model
+
+1. Put its files in `models/<name>/`.
+2. Add a `[models.<name>]` table to `models.toml` with `weights` and `context`, and optionally `vision` (a projector file), `draft` (a DFlash2 draft folder) and extra Splash `args`.
+3. Run `local-llm claude <name>`.
+
+## Use a second model as a reviewer
+
+Set `opus` under `[claude]` in `models.toml` to another model. Claude Code then sends anything that asks for opus, such as a subagent with `model: opus`, to that model, and swaps back to the main model afterward.
+
+To keep more than one model loaded at once, raise `max_loaded` under `[settings]`.

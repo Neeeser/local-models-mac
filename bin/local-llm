@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""local-llm: run Claude Code or Codex on the local models listed in models.toml.
+
+  local-llm claude [model] [--offline] [-- claude args]
+                                              Claude Code on a model (default from models.toml);
+                                              --offline also turns off MCP servers and web tools
+  local-llm codex  [model] [-- codex args]    Codex on a model
+  local-llm chat   [model]                    plain chat page in the browser, no tools
+  local-llm load   [model]                    load a model now, without opening anything
+  local-llm list                              models in models.toml, and which is loaded
+  local-llm status                            router and loaded models
+  local-llm stop                              stop the router and every model server
+  local-llm log    [model]                    follow the router log, or one model's log
+
+Everything goes through one router at 127.0.0.1:<port>. It keeps `max_loaded` models
+in memory (1 by default) and swaps when a request names another model, so a subagent
+mapped to a different model swaps it in and the main model back afterward.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+CONFIG = tomllib.load(open(os.path.join(ROOT, "models.toml"), "rb"))
+SETTINGS, MODELS = CONFIG["settings"], CONFIG["models"]
+ROLES = CONFIG.get("claude", {})
+URL = f"http://127.0.0.1:{SETTINGS['port']}"
+LOG = os.path.join(ROOT, "logs", "router.log")
+
+
+def get(path: str, timeout: float = 2) -> dict | None:
+    try:
+        with urllib.request.urlopen(URL + path, timeout=timeout) as r:
+            return json.load(r)
+    except Exception:  # router not running
+        return None
+
+
+def ensure_router() -> None:
+    if get("/local/status") is not None:
+        return
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    subprocess.Popen([sys.executable, "-I", os.path.join(ROOT, "lib", "router.py")],
+                     stdout=open(LOG, "a"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                     start_new_session=True)
+    for _ in range(50):
+        if get("/local/status") is not None:
+            return
+        time.sleep(0.2)
+    sys.exit(f"The router did not start; see {LOG}")
+
+
+def load(name: str) -> None:
+    status = get("/local/status") or {}
+    if name in status.get("loaded", []):
+        return
+    print(f"Loading {name} (other models are unloaded first)...", flush=True)
+    t0 = time.time()
+    req = urllib.request.Request(URL + "/local/load", data=json.dumps({"model": name}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            json.load(r)
+    except urllib.error.HTTPError as exc:
+        sys.exit(f"Could not load {name}: {exc.read().decode()[:400]}")
+    print(f"Ready after {time.time() - t0:.0f}s.", flush=True)
+
+
+def pick(args: list[str]) -> tuple[str, list[str]]:
+    if args and args[0] != "--" and not args[0].startswith("-"):
+        name, args = args[0], args[1:]
+        if name not in MODELS:
+            sys.exit(f"Unknown model {name!r}. Models: {', '.join(MODELS)}")
+    else:
+        name = ROLES.get("main", SETTINGS["default"])
+    return name, args[1:] if args[:1] == ["--"] else args
+
+
+def run_claude(name: str, args: list[str], offline: bool = False) -> None:
+    ctx = MODELS[name]["context"]
+    # A reviewer applies only when [claude] opus names a different model from [claude] main;
+    # sonnet and haiku always follow the model being run, so background calls never swap.
+    reviewer = ROLES.get("opus")
+    opus = reviewer if reviewer and reviewer != ROLES.get("main") and reviewer in MODELS else name
+    env = dict(os.environ)
+    env.pop("ANTHROPIC_API_KEY", None)  # the local router, not a cloud key
+    env.update(
+        ANTHROPIC_BASE_URL=URL, ANTHROPIC_AUTH_TOKEN="local", ANTHROPIC_MODEL=name,
+        ANTHROPIC_DEFAULT_OPUS_MODEL=opus,
+        ANTHROPIC_DEFAULT_SONNET_MODEL=name, ANTHROPIC_DEFAULT_HAIKU_MODEL=name, ANTHROPIC_SMALL_FAST_MODEL=name,
+        CLAUDE_CODE_MAX_CONTEXT_TOKENS=str(ctx), CLAUDE_CODE_AUTO_COMPACT_WINDOW=str(ctx),
+        CLAUDE_CODE_USE_BEDROCK="0", CLAUDE_CODE_USE_VERTEX="0", CLAUDE_CODE_USE_FOUNDRY="0",
+        # No usage stats, error reports, update checks or other background calls to Anthropic.
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1",
+        # Auto mode's approval classifier would run on the local model on every tool call.
+        CLAUDE_CODE_AUTO_MODE_SERVER="0",
+    )
+    blocked, extra = "WebSearch", []
+    if offline:
+        # MCP servers (claude.ai connectors and local ones that install or call web services)
+        # are what still reach the internet once Claude Code's own background traffic is off.
+        env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
+        blocked, extra = "WebSearch,WebFetch", ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+    print(f"Claude Code on {name} (context {ctx:,}; opus -> {env['ANTHROPIC_DEFAULT_OPUS_MODEL']}"
+          f"{'; offline' if offline else ''})", flush=True)
+    os.execvpe("claude", ["claude", "--disallowedTools", blocked, *extra, "--model", name,
+                          "--permission-mode", "default", *args], env)
+
+
+def run_codex(name: str, args: list[str]) -> None:
+    ctx = MODELS[name]["context"]
+    env = dict(os.environ, LOCAL_LLM_API_KEY="local")
+    provider = f'{{name="local-llm",base_url="{URL}/v1",env_key="LOCAL_LLM_API_KEY",wire_api="responses"}}'
+    cfg = {"model": json.dumps(name), "model_provider": '"local-llm"', "model_providers.local-llm": provider,
+           "model_context_window": str(ctx), "model_auto_compact_token_limit": str(ctx * 9 // 10),
+           "web_search": '"disabled"'}
+    argv = ["codex"]
+    for k, v in cfg.items():
+        argv += ["-c", f"{k}={v}"]
+    print(f"Codex on {name} (context {ctx:,})", flush=True)
+    os.execvpe("codex", argv + args, env)
+
+
+def run_chat(name: str) -> None:
+    # Splash's own chat page, served by the model server on this Mac. The router gives each
+    # model the port backend_port + its position in models.toml.
+    url = f"http://127.0.0.1:{SETTINGS.get('backend_port', 8100) + list(MODELS).index(name)}/"
+    print(f"Chat with {name}: {url}", flush=True)
+    subprocess.run(["open", url])
+
+
+def main() -> None:
+    cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("help", [])
+    if cmd in ("claude", "codex"):
+        ours = args[:args.index("--")] if "--" in args else args
+        offline = cmd == "claude" and "--offline" in ours
+        if offline:
+            args.remove("--offline")
+        name, rest = pick(args)
+        ensure_router()
+        load(name)
+        if cmd == "claude":
+            run_claude(name, rest, offline)
+        else:
+            run_codex(name, rest)
+    elif cmd == "chat":
+        name, _ = pick(args)
+        ensure_router()
+        load(name)
+        run_chat(name)
+    elif cmd == "load":
+        name, _ = pick(args)
+        ensure_router()
+        load(name)
+    elif cmd in ("list", "status"):
+        status = get("/local/status")
+        loaded = (status or {}).get("loaded", [])
+        if cmd == "status":
+            print(f"Router: {'running at ' + URL if status else 'not running'}")
+        for n, m in MODELS.items():
+            mark = "loaded" if n in loaded else ""
+            print(f"  {n:32} {mark:7} {m.get('description', '')}")
+    elif cmd == "stop":
+        out = subprocess.run(["pgrep", "-f", os.path.join(ROOT, "lib", "router.py")], capture_output=True, text=True)
+        pids = out.stdout.split()
+        if not pids:
+            print("The router is not running.")
+            return
+        subprocess.run(["kill", *pids])
+        for _ in range(60):
+            if get("/local/status") is None:
+                print("Stopped the router and its model servers.")
+                return
+            time.sleep(0.5)
+        print("The router did not stop within 30 s.")
+    elif cmd == "log":
+        path = os.path.join(ROOT, "logs", f"{args[0]}.log") if args else LOG
+        os.execvp("tail", ["tail", "-f", path])
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()
