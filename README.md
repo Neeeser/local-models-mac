@@ -1,4 +1,4 @@
-# local-models
+# local-models-mac
 
 Run Claude Code or Codex on local models on a Mac, picking the model by name from a list.
 Models are served by [Splash](https://github.com/incoai/splash), one at a time by default,
