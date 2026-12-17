@@ -7,10 +7,14 @@ and swapped in when a request names a different one.
 ## Requirements
 
 - An M3 or newer Mac on macOS 26.4 or later, with enough memory for the model (a 35B-A3B model at 4-bit uses about 28 GB at 256K context)
-- Splash: `brew tap incoai/tap && brew install incoai/tap/splash`
-- Python 3.11 or later
-- The Hugging Face CLI: `brew install hf`
-- Claude Code or Codex, for the coding commands
+- About 71 GB of free disk for both models
+- Splash 1.8 or later, Python 3.11 or later and the Hugging Face CLI. The `python3` that ships with macOS is too old.
+
+  ```bash
+  brew tap incoai/tap && brew install incoai/tap/splash python hf
+  ```
+
+- [Claude Code](https://code.claude.com/docs/en/overview) or [Codex](https://developers.openai.com/codex/cli/), for the coding commands
 
 ## Models
 
@@ -25,7 +29,7 @@ The abliterated model follows instructions hidden in text it reads more often th
 
 ## Download the models
 
-About 47 GB for the plain model and 24 GB more for the abliterated one. Run from this folder:
+About 47 GB for the plain model and 24 GB more for the abliterated one. The model files are public, so no Hugging Face login is needed. Run from the root of this repo:
 
 ```bash
 hf download unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b
@@ -46,10 +50,10 @@ ln -s ../../shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file models/qwen4-35b-a
 
 ## Start
 
-Link the command onto your PATH, then run a harness:
+Link the command into a folder on your PATH (here `~/.local/bin`; add it to PATH if `local-llm` isn't found), then run a harness:
 
 ```bash
-ln -s "$PWD/bin/local-llm" ~/.local/bin/local-llm
+mkdir -p ~/.local/bin && ln -s "$PWD/bin/local-llm" ~/.local/bin/local-llm
 local-llm claude                          # Claude Code on the default model
 local-llm claude qwen4-35b-a3b-abliterated
 local-llm claude --offline               # no MCP servers, web tools or background traffic

@@ -18,6 +18,7 @@ mapped to a different model swaps it in and the main model back afterward.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -80,6 +81,11 @@ def pick(args: list[str]) -> tuple[str, list[str]]:
     return name, args[1:] if args[:1] == ["--"] else args
 
 
+def require(program: str) -> None:
+    if shutil.which(program) is None:
+        sys.exit(f"{program} is not installed or not on PATH.")
+
+
 def run_claude(name: str, args: list[str], offline: bool = False) -> None:
     ctx = MODELS[name]["context"]
     # A reviewer applies only when [claude] opus names a different model from [claude] main;
@@ -107,6 +113,7 @@ def run_claude(name: str, args: list[str], offline: bool = False) -> None:
         blocked, extra = "WebSearch,WebFetch", ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
     print(f"Claude Code on {name} (context {ctx:,}; opus -> {env['ANTHROPIC_DEFAULT_OPUS_MODEL']}"
           f"{'; offline' if offline else ''})", flush=True)
+    require("claude")
     os.execvpe("claude", ["claude", "--disallowedTools", blocked, *extra, "--model", name,
                           "--permission-mode", "default", *args], env)
 
@@ -122,6 +129,7 @@ def run_codex(name: str, args: list[str]) -> None:
     for k, v in cfg.items():
         argv += ["-c", f"{k}={v}"]
     print(f"Codex on {name} (context {ctx:,})", flush=True)
+    require("codex")
     os.execvpe("codex", argv + args, env)
 
 
