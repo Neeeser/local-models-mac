@@ -23,7 +23,7 @@ and swapped in when a request names a different one.
 | `qwen4-35b-a3b` (default) | Qwen4-35B-A3B, 4-bit | 190 tok/s | 4,000 tok/s | 256K | [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) |
 | `qwen4-35b-a3b-abliterated` | The same model with refusals removed | 190 tok/s | 4,000 tok/s | 256K | [SC117/Qwen4-35B-A3B-abliterated-UD-GGUF](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) |
 
-Measured on an M5 Max with 48 GB, Splash 1.8 and the 8-bit n-gram table, averaged over both models. A 250K-token prompt waits about a minute before the reply starts; follow-ups in the same conversation start almost at once. Splash used about 28 GB of RAM with a 250K-token prompt. Context is the `context` value in `models.toml`.
+Measured on an M5 Max with 48 GB, Splash 1.8 and the 8-bit n-gram table, averaged over both models. A 250K-token prompt waits about a minute before the reply starts; follow-ups in the same conversation start almost at once. Splash used about 28 GB of RAM with a 250K-token prompt. Context is the `context` value in `models.toml`, and the model supports up to 1M tokens. A 909K-token prompt worked here after raising it, but it took nearly 5 minutes before the reply started, and the Mac ran out of free RAM and fell back to swap.
 
 Both models read images and use a [DFlash2 draft model](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2) for faster replies.
 
