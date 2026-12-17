@@ -25,19 +25,23 @@ The abliterated model follows instructions hidden in text it reads more often th
 
 ## Download the models
 
-About 37 GB for the plain model and 24 GB more for the abliterated one. Run from this folder:
+About 47 GB for the plain model and 24 GB more for the abliterated one. Run from this folder:
 
 ```bash
-hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" --local-dir models/qwen4-35b-a3b
-hf download unsloth/Qwen4-35B-A3B-GGUF mmproj-BF16.gguf --local-dir models/shared
+hf download unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b
+hf download unsloth/Qwen4-35B-A3B-GGUF engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file engram/set_split.py mmproj-BF16.gguf --local-dir models/shared
 hf download incoai/Qwen4-35B-A3B-DFlash2 config.json model.safetensors --local-dir models/shared/dflash2
+python3 models/shared/engram/set_split.py models/shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file 2 2
+ln -s ../../shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file models/qwen4-35b-a3b/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf
 ```
 
-For the abliterated model, download its first file and reuse the plain model's second file, which is identical:
+The second file of each model is its n-gram knowledge table, which Splash reads from the SSD instead of memory. These steps use Unsloth's 8-bit table in place of the 4-bit one that ships with UD-Q4_K_M. It runs at the same speed and uses 10 GB more disk. To use the 4-bit table instead, download `UD-Q4_K_M/*` in the first command and skip the `set_split.py` and `ln` lines.
+
+For the abliterated model, download its first file and link the same table:
 
 ```bash
 hf download SC117/Qwen4-35B-A3B-abliterated-UD-GGUF UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b-abliterated
-ln -s ../../qwen4-35b-a3b/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf models/qwen4-35b-a3b-abliterated/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+ln -s ../../shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file models/qwen4-35b-a3b-abliterated/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
 ```
 
 ## Start

@@ -20,7 +20,7 @@ main = "qwen4-35b-a3b"
 opus = "qwen4-35b-a3b"
 
 [models.qwen4-35b-a3b]
-description = "Qwen4-35B-A3B (plain), Unsloth UD-Q4_K_M, DFlash2 draft, vision"
+description = "Qwen4-35B-A3B (plain), Unsloth UD-Q4_K_M, 8-bit n-gram table, DFlash2 draft, vision"
 engine = "splash"
 weights = "models/qwen4-35b-a3b/UD-Q4_K_M"
 vision = "models/shared/mmproj-BF16.gguf"
@@ -29,7 +29,7 @@ context = 262144
 args = ["--strict-thinking"]
 
 [models.qwen4-35b-a3b-abliterated]
-description = "Uncensored (SC117 abliterated) Qwen4-35B-A3B, UD-Q4_K_M, DFlash2 draft, vision"
+description = "Uncensored (SC117 abliterated) Qwen4-35B-A3B, UD-Q4_K_M, 8-bit n-gram table, DFlash2 draft, vision"
 engine = "splash"
 weights = "models/qwen4-35b-a3b-abliterated/UD-Q4_K_M"
 vision = "models/shared/mmproj-BF16.gguf"
