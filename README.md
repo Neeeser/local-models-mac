@@ -7,7 +7,7 @@ and swapped in when a request names a different one.
 ## Requirements
 
 - An M3 or newer Mac on macOS 26.4 or later, with enough memory for the model (a 35B-A3B model at 4-bit uses about 28 GB at 256K context)
-- About 71 GB of free disk for both models
+- Disk: about 47 GB for one model, 71 GB for both
 - Splash 1.8 or later, Python 3.11 or later and the Hugging Face CLI. The `python3` that ships with macOS is too old.
 
   ```bash
@@ -29,24 +29,33 @@ The abliterated model follows instructions hidden in text it reads more often th
 
 ## Download the models
 
-About 47 GB for the plain model and 24 GB more for the abliterated one. The model files are public, so no Hugging Face login is needed. Run from the root of this repo:
+The model files are public, so no Hugging Face login is needed. Run these from the root of this repo.
+
+Both models need the shared files first (23.5 GB): the 8-bit n-gram table, the vision projector and the draft model.
 
 ```bash
-hf download unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b
 hf download unsloth/Qwen4-35B-A3B-GGUF engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file engram/set_split.py mmproj-BF16.gguf --local-dir models/shared
 hf download incoai/Qwen4-35B-A3B-DFlash2 config.json model.safetensors --local-dir models/shared/dflash2
 python3 models/shared/engram/set_split.py models/shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file 2 2
+```
+
+Then one or both models (23.7 GB each). The plain model:
+
+```bash
+hf download unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b
 ln -s ../../shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file models/qwen4-35b-a3b/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf
 ```
 
-The second file of each model is its n-gram knowledge table, which Splash reads from the SSD instead of memory. These steps use Unsloth's 8-bit table in place of the 4-bit one that ships with UD-Q4_K_M. It runs at the same speed and uses 10 GB more disk. To use the 4-bit table instead, download `UD-Q4_K_M/*` in the first command and skip the `set_split.py` and `ln` lines.
-
-For the abliterated model, download its first file and link the same table:
+The abliterated model:
 
 ```bash
 hf download SC117/Qwen4-35B-A3B-abliterated-UD-GGUF UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf --local-dir models/qwen4-35b-a3b-abliterated
 ln -s ../../shared/engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file models/qwen4-35b-a3b-abliterated/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
 ```
+
+If you download only the abliterated model, set `default` and `main` in `models.toml` to `qwen4-35b-a3b-abliterated`.
+
+The second file of each model is its n-gram knowledge table, which Splash reads from the SSD instead of memory. These steps swap in Unsloth's 8-bit table for the 4-bit one that ships with UD-Q4_K_M. It runs at the same speed and is more precise. To save 10 GB, download the model's whole `UD-Q4_K_M` folder instead of its first file, and skip the table download and the `set_split.py` and `ln` lines.
 
 ## Start
 
