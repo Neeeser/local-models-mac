@@ -84,6 +84,8 @@ The first request after starting or switching models waits while the model loads
 
 ## Add a model
 
+`CLAUDE.md` has the full process: where to find builds, how to compare them, and the tests to run.
+
 1. Put its files in `models/<name>/`.
 2. Add a `[models.<name>]` table to `models.toml` with `weights` and `context`, and optionally `vision` (a projector file), `draft` (a DFlash2 draft folder) and extra Splash `args`.
 3. Run `local-llm claude <name>`.

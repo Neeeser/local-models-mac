@@ -3,3 +3,6 @@ logs/
 .DS_Store
 __pycache__/
 experiments/
+bench/*.jsonl
+bench/triviaqa/
+trivia-*.jsonl
